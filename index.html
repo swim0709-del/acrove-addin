@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="robots" content="noindex, nofollow, noarchive" />
+<title>ACROVE 契約レビュー</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js" onerror="var b=document.getElementById('bootmsg');if(b){b.textContent='Office.jsの読み込みに失敗しました（ネットワーク/ブロックの可能性）。Word内で開いてください。';b.style.color='#c62828';}"></script>
+<style>
+  :root { --acv:#1a4d8f; --bg:#f7f8fa; --high:#c62828; --mid:#ef6c00; --low:#616161; }
+  * { box-sizing:border-box; margin:0; }
+  body { font-family:"Yu Gothic UI","Meiryo",sans-serif; font-size:13px; background:var(--bg); color:#222; }
+  header { background:var(--acv); color:#fff; padding:10px 12px; font-weight:bold; }
+  header small { font-weight:normal; opacity:.8; margin-left:6px; }
+  .wrap { padding:12px; }
+  .row { margin-bottom:10px; }
+  label { display:block; font-size:11px; color:#555; margin-bottom:3px; }
+  select,button,textarea { font-family:inherit; font-size:13px; }
+  select { width:100%; padding:6px; border:1px solid #ccc; border-radius:4px; background:#fff; }
+  .btn { width:100%; padding:9px; border:none; border-radius:5px; background:var(--acv); color:#fff; font-weight:bold; cursor:pointer; }
+  .btn:disabled { background:#9ab; cursor:wait; }
+  .btn.sub { background:#fff; color:var(--acv); border:1px solid var(--acv); font-weight:normal; padding:6px; width:auto; }
+  #status { font-size:12px; color:#555; min-height:18px; margin:8px 0; white-space:pre-wrap; }
+  #summary { background:#fff; border-left:4px solid var(--acv); padding:8px 10px; border-radius:4px; margin-bottom:10px; display:none; }
+  .card { background:#fff; border:1px solid #ddd; border-radius:6px; padding:9px 10px; margin-bottom:8px; }
+  .card .head { display:flex; align-items:center; gap:6px; margin-bottom:4px; }
+  .sev { font-size:10px; color:#fff; padding:1px 6px; border-radius:8px; }
+  .sev.high { background:var(--high); } .sev.mid { background:var(--mid); } .sev.low { background:var(--low); }
+  .clause { font-size:11px; color:#666; }
+  .anchor { font-size:11px; color:#888; background:#f2f2f2; padding:3px 5px; border-radius:3px; margin:4px 0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .placed { font-size:11px; } .placed.ok { color:#2e7d32; } .placed.ng { color:var(--high); }
+  .convBtn { font-size:11px; color:#1a4d8f; background:#eaf1fb; border:1px solid #b9cfef; border-radius:4px; padding:3px 8px; cursor:pointer; margin-top:6px; margin-right:6px; }
+  .card.converted { border-left:3px solid #2e7d32; }
+  .card.converted .chead { color:#2e7d32; font-size:11px; font-weight:bold; }
+  .creason { display:none; margin-top:6px; }
+  .creason textarea { width:100%; height:64px; border:1px solid #b9cfef; border-radius:4px; padding:5px; font-size:12px; resize:vertical; }
+  .creason .crow { display:flex; gap:6px; margin-top:4px; }
+  .creason button { flex:1; padding:5px; border-radius:4px; border:1px solid #ccc; background:#fff; cursor:pointer; font-size:12px; }
+  .creason button.go { background:#1a4d8f; color:#fff; border:none; }
+  .dismissBtn { font-size:11px; color:#888; background:none; border:1px solid #ccc; border-radius:4px; padding:3px 8px; cursor:pointer; margin-top:6px; }
+  .card.dismissed { opacity:.55; border-style:dashed; }
+  .card.dismissed .dhead { color:#c62828; font-size:11px; font-weight:bold; }
+  .dreason { display:none; margin-top:6px; }
+  .dreason textarea { width:100%; height:44px; border:1px solid #ccc; border-radius:4px; padding:5px; font-size:12px; resize:vertical; }
+  .dreason .drow { display:flex; gap:6px; margin-top:4px; }
+  .dreason button { flex:1; padding:5px; border-radius:4px; border:1px solid #ccc; background:#fff; cursor:pointer; font-size:12px; }
+  .dreason button.go { background:#1a4d8f; color:#fff; border:none; }
+  .opts { display:flex; align-items:center; gap:6px; font-size:12px; margin-bottom:10px; }
+  footer { padding:8px 12px; font-size:10px; color:#999; }
+</style>
+</head>
+<body>
+<header>ACROVE 契約レビュー <small>v0.9.0</small></header>
+<div id="bootmsg" style="padding:8px 12px;font-size:12px;color:#888;">読み込み中…（この行が消えない場合はWord外で開いているか、Office.jsの読み込みに失敗しています）</div>
+<div id="diag" style="display:none;padding:8px 12px;margin:8px;font-size:11px;color:#c62828;background:#fdecea;border:1px solid #f5c6cb;border-radius:4px;white-space:pre-wrap;word-break:break-word;"></div>
+<div class="wrap">
+  <div class="row">
+    <label>契約類型</label>
+    <select id="ctype">
+      <option value="auto">自動判定</option>
+      <option>NDA</option>
+      <option>業務委託</option>
+      <option>売買基本</option>
+      <option>その他</option>
+    </select>
+  </div>
+  <div class="opts">
+    <input type="checkbox" id="optRedline" />
+    <label for="optRedline" style="margin:0;">修正文案を変更履歴で自動挿入する（実験的）</label>
+  </div>
+  <button class="btn" id="run">審査を実行</button>
+  <div id="status"></div>
+  <div id="summary"></div>
+  <div id="issues"></div>
+  <div id="captureNote" style="display:none;font-size:11px;color:#2e7d32;background:#e8f5e9;padding:6px 8px;border-radius:4px;margin-top:8px;">
+    このレビューは自動学習の対象です。パネルを開いている間は5分ごとに修正状況を自動取得します。修正が終わったら下のボタンで確定できます（押し忘れても、次回この文書でパネルを開いた時に自動確定されます）。
+  </div>
+  <button class="btn sub" id="finishBtn" style="display:none;margin-top:6px;">レビュー完了を記録</button>
+  <button class="btn sub" id="cleanBtn" style="display:none;margin-top:6px;color:#c62828;border-color:#c62828;">未変換のAIコメントを一括削除（取引先送付前）</button>
+</div>
+<footer>プレイブック: <span id="pbStatus">読込中…</span>／AIの指摘は一次審査です。最終判断は審査担当者が行ってください。</footer>
+
+<script>
+"use strict";
+/* ===== v0.9: 静的ホスト用 GAS接続（google.script.run を fetch に橋渡し） ===== */
+var GAS_URL = "https://script.google.com/macros/s/AKfycby1encxQKMekqFOv8YKIQGG1EAWvcP44LjoCBjmY8M7G_fDIDtsjpFAYlTwki3LHe_Tzg/exec";
+var GAS_TOKEN = "acv-gE7dHXJIh5LHn7X";
+function callGas(action, payload) {
+  return fetch(GAS_URL, {
+    method: "POST",
+    body: JSON.stringify({ action: action, token: GAS_TOKEN, payload: payload || {} })
+  }).then(function (r) { return r.text(); })
+    .then(function (t) {
+      try { return JSON.parse(t); }
+      catch (e) { throw new Error("サーバー応答の解析に失敗: " + String(t).slice(0, 120)); }
+    });
+}
+var google = window.google || {};
+google.script = google.script || {};
+(function () {
+  function makeRunner() {
+    var successCb = null, failureCb = null;
+    var api = {
+      withSuccessHandler: function (f) { successCb = f; return api; },
+      withFailureHandler: function (f) { failureCb = f; return api; }
+    };
+    ["reviewContract", "saveReviewSession", "saveReviewResults", "getPlaybookStatus"].forEach(function (name) {
+      api[name] = function (payload) {
+        callGas(name, payload)
+          .then(function (res) { if (successCb) successCb(res); })
+          .catch(function (err) { if (failureCb) failureCb(err && err.message || err); });
+        return api;
+      };
+    });
+    return api;
+  }
+  try { Object.defineProperty(google.script, "run", { configurable: true, get: function () { return makeRunner(); } }); }
+  catch (e) { google.script.run = makeRunner(); }
+  window.google = google;
+})();
+
+function crDiag(msg){ try{ var d=document.getElementById("diag"); if(d){ d.style.display="block"; d.textContent += (d.textContent?"\n":"") + msg; } }catch(e){} }
+window.addEventListener("error", function(ev){ crDiag("JSエラー: " + (ev.message||ev.error||ev) + (ev.filename?" @"+ev.filename+":"+ev.lineno:"")); });
+window.addEventListener("unhandledrejection", function(ev){ crDiag("未処理の拒否: " + (ev.reason && (ev.reason.message||ev.reason) || ev)); });
+setTimeout(function(){ if(typeof Office==="undefined"){ crDiag("Office.jsが読み込まれていません（5秒経過）。"); } else if(!window.__crReady){ crDiag("Office.onReadyが5秒以内に発火しませんでした（ホスト連携待ち）。"); } }, 5000);
+var state = { issues: [], docName: "", ctype: "", sessionId: "", snapTimer: null, dismissals: {}, conversions: {}, reviewer: "" };
+var SNAP_INTERVAL_MS = 5 * 60 * 1000;
+var AI_MARK = "[AI一次審査/";
+
+Office.onReady(function (info) {
+  window.__crReady = true;
+  var boot = document.getElementById("bootmsg");
+  if (boot) boot.style.display = "none";
+  try {
+  if (!info || info.host !== Office.HostType.Word) {
+    if (boot) { boot.style.display = "block"; boot.textContent = "このアドインはMicrosoft Word内でのみ動作します。"; boot.style.color = "#c62828"; }
+    setStatus("Word以外では動作しません");
+    return;
+  }
+  document.getElementById("run").onclick = runReview;
+  document.getElementById("finishBtn").onclick = finishReview;
+  document.getElementById("cleanBtn").onclick = cleanupAiComments;
+  // 前回審査セッションがこの文書に残っていれば、人間修正後の最終状態を自動キャプチャ
+  autoCaptureIfPending();
+  google.script.run
+    .withSuccessHandler(function (s) {
+      document.getElementById("pbStatus").textContent =
+        "有効ルール" + s.total + "件（" + Object.keys(s.byType).map(function (k) { return k + ":" + s.byType[k]; }).join(", ") + "）";
+    })
+    .withFailureHandler(function () { document.getElementById("pbStatus").textContent = "取得失敗"; })
+    .getPlaybookStatus();
+  } catch (e) { crDiag("初期化エラー: " + (e && e.message || e)); }
+});
+
+function setStatus(msg) { document.getElementById("status").textContent = msg; }
+
+/* ---------- 1. 抽出 → 2. GAS経由でClaude → 3. 書き戻し ---------- */
+async function runReview() {
+  var btn = document.getElementById("run");
+  btn.disabled = true;
+  document.getElementById("issues").innerHTML = "";
+  state.dismissals = {};
+  state.conversions = {};
+  document.getElementById("summary").style.display = "none";
+  try {
+    setStatus("① 本文を抽出中…");
+    var bodyText = "";
+    await Word.run(async function (ctx) {
+      var body = ctx.document.body;
+      body.load("text");
+      var props = ctx.document.properties;
+      props.load("title");
+      await ctx.sync();
+      bodyText = body.text || "";
+      state.docName = props.title || "(無題)";
+    });
+    if (bodyText.replace(/\s/g, "").length < 50) {
+      setStatus("本文が短すぎます。契約書を開いた状態で実行してください。");
+      btn.disabled = false;
+      return;
+    }
+    state.ctype = document.getElementById("ctype").value;
+    setStatus("② AI審査中…（本文 " + bodyText.length + " 文字。1〜2分かかることがあります）");
+
+    var result = await new Promise(function (resolve, reject) {
+      google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)
+        .reviewContract({ docName: state.docName, contractType: state.ctype, bodyText: bodyText });
+    });
+    if (!result || !result.ok) throw new Error(result && result.error || "不明なエラー");
+
+    state.issues = result.issues || [];
+    renderSummary(result);
+    setStatus("③ コメントを文書に書き込み中…");
+    var placed = await applyToDocument(state.issues, document.getElementById("optRedline").checked);
+    renderIssues(state.issues, placed);
+    setStatus("完了: 指摘" + state.issues.length + "件（コメント配置" + placed.ok + "件／位置未特定" + placed.ng + "件）");
+    if (state.issues.length) {
+      document.getElementById("captureNote").style.display = "block";
+      document.getElementById("finishBtn").style.display = "block";
+      document.getElementById("cleanBtn").style.display = "block";
+      // 学習ループ: セッションをGASに記録し、文書側にもセッション情報を保存
+      state.sessionId = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      google.script.run.saveReviewSession({
+        sessionId: state.sessionId, docName: state.docName, contractType: state.ctype,
+        reviewer: state.reviewer,
+        issues: state.issues.map(function (it) { return { id: it.id, rule_id: it.rule_id,
+          severity: it.severity, anchor_text: it.anchor_text, comment: it.comment,
+          proposed_text: it.proposed_text || "" }; }),
+      });
+      Office.context.document.settings.set("acv_pending_session", JSON.stringify({
+        sessionId: state.sessionId, reviewer: state.reviewer,
+        issues: state.issues.map(function (it) { return { id: it.id,
+          anchor: (it.anchor_text || "").slice(0, 200),
+          proposed: (it.proposed_text || "").slice(0, 200) }; }),
+      }));
+      Office.context.document.settings.saveAsync();
+      startSnapshotTimer();
+    }
+  } catch (e) {
+    setStatus("エラー: " + (e && e.message || e));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* アンカー検索 → コメント付与（＋任意で変更履歴挿入） */
+async function applyToDocument(issues, redline) {
+  var okCount = 0, ngCount = 0;
+  await Word.run(async function (ctx) {
+    if (redline) ctx.document.changeTrackingMode = Word.ChangeTrackingMode.trackAll;
+    for (var i = 0; i < issues.length; i++) {
+      var it = issues[i];
+      var anchor = (it.anchor_text || "").slice(0, 200).trim();
+      it._placed = false;
+      if (!anchor) { ngCount++; continue; }
+      try {
+        // Office.jsのsearchは255文字上限・ワイルドカード無効で完全一致検索
+        var results = ctx.document.body.search(anchor.slice(0, 250), { matchCase: false, ignoreSpace: true });
+        results.load("items");
+        await ctx.sync();
+        if (results.items.length > 0) {
+          var range = results.items[0];
+          var label = it.severity === "high" ? "【重要】" : it.severity === "mid" ? "【要確認】" : "【参考】";
+          range.insertComment(label + (it.comment || "") +
+            (it.clause_ref ? "（" + it.clause_ref + "）" : "") + " [AI一次審査/" + (it.rule_id || "GEN") + "]");
+          if (redline && it.proposed_text) {
+            range.insertText(it.proposed_text, Word.InsertLocation.replace);
+          }
+          await ctx.sync();
+          it._placed = true;
+          okCount++;
+        } else {
+          ngCount++;
+        }
+      } catch (e) {
+        ngCount++;
+      }
+    }
+    if (redline) ctx.document.changeTrackingMode = Word.ChangeTrackingMode.off;
+    await ctx.sync();
+    // 挿入したAIコメントの作成者名 = 審査実行者（Wordのサインインユーザー名）
+    try {
+      var all = ctx.document.body.getComments();
+      all.load("items");
+      await ctx.sync();
+      for (var a = 0; a < all.items.length; a++) all.items[a].load("content,authorName");
+      await ctx.sync();
+      for (var a2 = 0; a2 < all.items.length; a2++) {
+        if ((all.items[a2].content || "").indexOf(AI_MARK) >= 0) {
+          state.reviewer = all.items[a2].authorName || "";
+          break;
+        }
+      }
+    } catch (e) { /* 実行者名の取得失敗は無視 */ }
+  });
+  return { ok: okCount, ng: ngCount };
+}
+
+/* ---------- 表示 ---------- */
+function renderSummary(result) {
+  var el = document.getElementById("summary");
+  el.style.display = "block";
+  el.innerHTML = "<b>類型: " + esc(result.contract_type_detected || state.ctype) +
+    (result.position_detected && result.position_detected !== "不明" ? "（当社: " + esc(result.position_detected) + "）" : "") +
+    "</b><br>" + esc(result.summary || "") +
+    (result.checklist_used ? '<div style="font-size:11px;color:#666;margin-top:4px;">参照チェックリスト: ' + esc(result.checklist_used) + "</div>" : "") +
+    ((result.notices || []).length ? '<div style="font-size:11px;color:#ef6c00;margin-top:4px;">' + (result.notices || []).map(esc).join("<br>") + "</div>" : "");
+}
+
+function renderIssues(issues, placed) {
+  var wrap = document.getElementById("issues");
+  wrap.innerHTML = "";
+  issues.forEach(function (it) {
+    var card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML =
+      '<div class="head"><span class="sev ' + esc(it.severity || "low") + '">' + esc((it.severity || "low").toUpperCase()) + "</span>" +
+      (it.verdict ? '<span class="sev ' + (it.verdict === "不可" ? "high" : "mid") + '">' + esc(it.verdict) + "</span>" : "") +
+      (it.approval ? '<span class="sev" style="background:' + (it.approval === "黄" ? "#f9a825" : "#9e9e9e") + ';">' + esc(it.approval === "黄" ? "🟡役員承認要" : "白/営業裁量") + "</span>" : "") +
+      '<span class="clause">' + esc(it.clause_ref || "") + " / " + esc(it.rule_id || "GEN") + "</span>" +
+      '<span class="placed ' + (it._placed ? "ok" : "ng") + '">' + (it._placed ? "✓コメント配置済" : "⚠位置未特定") + "</span></div>" +
+      "<div>" + esc(it.comment || "") + "</div>" +
+      (it.anchor_text ? '<div class="anchor">' + esc(it.anchor_text) + "</div>" : "") +
+      (it.proposed_text ? '<div style="font-size:12px;color:#1a4d8f;">修正案: ' + esc(it.proposed_text.slice(0, 120)) + "</div>" : "") +
+      '<div class="chead" style="display:none;">✓ 取引先向けコメントに変換済み</div>' +
+      '<div class="dhead" style="display:none;">対応不要: <span class="dwhy"></span></div>' +
+      (it._placed ? '<button class="convBtn">取引先向けコメントに変換</button>' : "") +
+      '<button class="dismissBtn">この指摘を対応不要にする</button>' +
+      '<div class="creason"><textarea></textarea>' +
+      '<div class="crow"><button class="go">この文面でコメントを書き換え</button><button class="cancel">キャンセル</button></div></div>' +
+      '<div class="dreason"><textarea placeholder="理由（例: 相手方が大阪本社のため管轄は許容／既存基本契約でカバー済み 等）— 文書には残らず、学習にのみ使われます"></textarea>' +
+      '<div class="drow"><button class="go">確定して文書からAIコメントを削除</button><button class="cancel">キャンセル</button></div></div>';
+    var cBtn = card.querySelector(".convBtn");
+    var cBox = card.querySelector(".creason");
+    if (cBtn) {
+      cBtn.onclick = function () {
+        cBox.querySelector("textarea").value = externalizeComment(it);
+        cBox.style.display = "block"; cBtn.style.display = "none";
+      };
+      cBox.querySelector(".cancel").onclick = function () { cBox.style.display = "none"; cBtn.style.display = "inline-block"; };
+      cBox.querySelector(".go").onclick = function () {
+        convertIssueComment(it, cBox.querySelector("textarea").value.trim(), card, cBox);
+      };
+    }
+    var dBtn = card.querySelector(".dismissBtn");
+    var dBox = card.querySelector(".dreason");
+    dBtn.onclick = function () { dBox.style.display = "block"; dBtn.style.display = "none"; };
+    dBox.querySelector(".cancel").onclick = function () { dBox.style.display = "none"; dBtn.style.display = "inline-block"; };
+    dBox.querySelector(".go").onclick = function () {
+      var reason = dBox.querySelector("textarea").value.trim();
+      dismissIssue(it, reason, card, dBox);
+    };
+    wrap.appendChild(card);
+  });
+}
+
+/* ---------- 取引先向けコメント変換 ---------- */
+/** 内部マーカーを除去した外部向け文面を生成 */
+function externalizeComment(it) {
+  if (it.external_comment) return it.external_comment;  // v0.8: COMMENT_POLICY準拠のAI下書きを優先
+  var t = it.comment || "";
+  t = t.replace(/^【(重要|要確認|参考)】/, "");
+  return t + (it.clause_ref ? "（" + it.clause_ref + "）" : "");
+}
+
+/** 該当AIコメントの本文を外部向け文面に書き換え（マーカー除去=一括削除の対象外になる） */
+async function convertIssueComment(it, newText, card, cBox) {
+  if (!newText) { setStatus("コメント文面が空です"); return; }
+  var done = false;
+  try {
+    await Word.run(async function (ctx) {
+      var comments = ctx.document.body.getComments();
+      comments.load("items");
+      await ctx.sync();
+      for (var i = 0; i < comments.items.length; i++) comments.items[i].load("content");
+      await ctx.sync();
+      for (var j = 0; j < comments.items.length; j++) {
+        var c = comments.items[j];
+        var content = c.content || "";
+        if (content.indexOf(AI_MARK) >= 0 &&
+            content.indexOf("/" + (it.rule_id || "GEN") + "]") >= 0 &&
+            content.indexOf((it.comment || "").slice(0, 20)) >= 0) {
+          c.content = newText;   // マーカーが消える → 送付前一括削除の対象外
+          done = true;
+          break;
+        }
+      }
+      await ctx.sync();
+    });
+  } catch (e) { setStatus("変換エラー: " + (e && e.message || e)); return; }
+  if (!done) { setStatus("該当コメントが見つかりませんでした（既に削除/変換済みの可能性）"); return; }
+  state.conversions[it.id] = { text: newText };
+  persistPendingWithDismissals();
+  var p = currentPending();
+  if (p) {
+    captureFinalState(p).then(function (results) {
+      google.script.run.saveReviewResults({ sessionId: p.sessionId, results: results, isFinal: false });
+    }).catch(function () {});
+  }
+  cBox.style.display = "none";
+  card.classList.add("converted");
+  card.querySelector(".chead").style.display = "block";
+  setStatus("取引先向けコメントに変換しました（あなた名義のコメントとして残ります）");
+}
+
+/* ---------- 対応不要（理由はパネル側にのみ記録、文書には残さない） ---------- */
+async function dismissIssue(it, reason, card, dBox) {
+  state.dismissals[it.id] = { reason: reason };
+  // 該当するAIコメントを文書から削除（コメント本文の一致で特定）
+  try {
+    await deleteAiComments(function (content) {
+      return content.indexOf("/" + (it.rule_id || "GEN") + "]") >= 0 &&
+             content.indexOf((it.comment || "").slice(0, 20)) >= 0;
+    });
+  } catch (e) { /* 削除失敗でも記録は続行 */ }
+  // 文書内セッション情報にも反映（後日の再オープン取り込みで理由が残るように）
+  persistPendingWithDismissals();
+  // 即時スナップショット送信
+  var p = currentPending();
+  if (p) {
+    captureFinalState(p).then(function (results) {
+      google.script.run.saveReviewResults({ sessionId: p.sessionId, results: results, isFinal: false });
+    }).catch(function () {});
+  }
+  dBox.style.display = "none";
+  card.className = "card dismissed";
+  card.querySelector(".dhead").style.display = "block";
+  card.querySelector(".dwhy").textContent = reason || "（理由未記入）";
+  setStatus("指摘を対応不要として記録し、AIコメントを削除しました");
+}
+
+/** 条件に合致するAIコメントを削除（filterFn省略時は全AIコメント） */
+async function deleteAiComments(filterFn) {
+  var deleted = 0;
+  await Word.run(async function (ctx) {
+    var comments = ctx.document.body.getComments();
+    comments.load("items");
+    await ctx.sync();
+    for (var i = 0; i < comments.items.length; i++) comments.items[i].load("content");
+    await ctx.sync();
+    for (var j = comments.items.length - 1; j >= 0; j--) {
+      var c = comments.items[j];
+      var content = c.content || "";
+      if (content.indexOf(AI_MARK) >= 0 && (!filterFn || filterFn(content))) {
+        c.delete();
+        deleted++;
+      }
+    }
+    await ctx.sync();
+  });
+  return deleted;
+}
+
+/** 取引先送付前クリーンアップ: AIコメントのみ全削除（担当者のコメントは残す） */
+function cleanupAiComments() {
+  setStatus("AIコメントを削除中…");
+  deleteAiComments(null).then(function (n) {
+    setStatus("未変換のAIコメントを" + n + "件削除しました。変換済みコメントとご自身のコメントは残っています");
+  }).catch(function (e) { setStatus("削除エラー: " + (e && e.message || e)); });
+}
+
+function persistPendingWithDismissals() {
+  var raw = Office.context.document.settings.get("acv_pending_session");
+  if (!raw) return;
+  try {
+    var pending = JSON.parse(raw);
+    pending.dismissals = state.dismissals;
+    pending.conversions = state.conversions;
+    Office.context.document.settings.set("acv_pending_session", JSON.stringify(pending));
+    Office.context.document.settings.saveAsync();
+  } catch (e) {}
+}
+
+/* ---------- 自動学習: スナップショット＆完了 ---------- */
+function currentPending() {
+  if (!state.sessionId || !state.issues.length) return null;
+  return { sessionId: state.sessionId,
+    issues: state.issues.map(function (it) { return { id: it.id,
+      anchor: (it.anchor_text || "").slice(0, 200),
+      proposed: (it.proposed_text || "").slice(0, 200) }; }) };
+}
+
+function startSnapshotTimer() {
+  if (state.snapTimer) clearInterval(state.snapTimer);
+  state.snapTimer = setInterval(function () {
+    var p = currentPending();
+    if (!p) return;
+    captureFinalState(p).then(function (results) {
+      google.script.run.saveReviewResults({ sessionId: p.sessionId, results: results, isFinal: false });
+    }).catch(function () { /* スナップショット失敗は無視（次回リトライ） */ });
+  }, SNAP_INTERVAL_MS);
+}
+
+function finishReview() {
+  var p = currentPending();
+  if (!p) { setStatus("記録対象のセッションがありません"); return; }
+  setStatus("レビュー完了を記録中…");
+  captureFinalState(p).then(function (results) {
+    return new Promise(function (resolve, reject) {
+      google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)
+        .saveReviewResults({ sessionId: p.sessionId, results: results, isFinal: true });
+    });
+  }).then(function (r) {
+    if (state.snapTimer) clearInterval(state.snapTimer);
+    Office.context.document.settings.remove("acv_pending_session");
+    Office.context.document.settings.saveAsync();
+    document.getElementById("finishBtn").style.display = "none";
+    setStatus(r.ok ? "レビュー完了を記録しました（" + r.saved + "件）。週次学習の対象になります" : "記録失敗: " + r.error);
+  }).catch(function (e) { setStatus("記録エラー: " + (e && e.message || e)); });
+}
+
+/* ---------- 自動学習: 人間修正後の最終状態キャプチャ ---------- */
+function autoCaptureIfPending() {
+  var raw = Office.context.document.settings.get("acv_pending_session");
+  if (!raw) return;
+  var pending;
+  try { pending = JSON.parse(raw); } catch (e) { return; }
+  if (!pending || !pending.sessionId || !(pending.issues || []).length) return;
+  setStatus("前回審査（" + pending.sessionId + "）の最終状態を取得中…");
+  captureFinalState(pending).then(function (results) {
+    return new Promise(function (resolve, reject) {
+      google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)
+        .saveReviewResults({ sessionId: pending.sessionId, results: results, isFinal: true });
+    });
+  }).then(function (r) {
+    Office.context.document.settings.remove("acv_pending_session");
+    Office.context.document.settings.saveAsync();
+    setStatus(r.ok ? "前回レビューの最終文言" + r.saved + "件を学習用に取り込みました" : "取り込み失敗: " + r.error);
+  }).catch(function (e) {
+    setStatus("自動取り込みエラー: " + (e && e.message || e));
+  });
+}
+
+/** 各指摘位置の現在の条文と、AIコメントの状態（解決/削除/返信）を収集 */
+async function captureFinalState(pending) {
+  var results = [];
+  await Word.run(async function (ctx) {
+    // AIコメントの現況を先に一括取得
+    var comments = ctx.document.body.getComments();
+    comments.load("items");
+    await ctx.sync();
+    var aiComments = [];
+    for (var c = 0; c < comments.items.length; c++) {
+      var cm = comments.items[c];
+      cm.load("content,resolved");
+      cm.replies.load("items");
+    }
+    await ctx.sync();
+    for (var c2 = 0; c2 < comments.items.length; c2++) {
+      var cm2 = comments.items[c2];
+      if ((cm2.content || "").indexOf(AI_MARK) >= 0) {
+        var reps = [];
+        for (var rp = 0; rp < cm2.replies.items.length; rp++) {
+          var rep = cm2.replies.items[rp];
+          rep.load("content,authorName");
+        }
+        aiComments.push(cm2);
+      }
+    }
+    await ctx.sync();
+
+    for (var i = 0; i < pending.issues.length; i++) {
+      var it = pending.issues[i];
+      var found = null, foundBy = "none";
+      // ① 元のアンカーで検索（人間が触っていない or コメントだけ対応）
+      if (it.anchor) {
+        var r1 = ctx.document.body.search(it.anchor.slice(0, 250), { matchCase: false, ignoreSpace: true });
+        r1.load("items");
+        await ctx.sync();
+        if (r1.items.length > 0) { found = r1.items[0]; foundBy = "original"; }
+      }
+      // ② AI修正案で検索（AI案がそのまま採用された）
+      if (!found && it.proposed) {
+        var r2 = ctx.document.body.search(it.proposed.slice(0, 250), { matchCase: false, ignoreSpace: true });
+        r2.load("items");
+        await ctx.sync();
+        if (r2.items.length > 0) { found = r2.items[0]; foundBy = "proposed"; }
+      }
+      var finalText = "", trackedChanges = [];
+      if (found) {
+        var para = found.paragraphs.getFirst();
+        para.load("text");
+        await ctx.sync();
+        finalText = (para.text || "").slice(0, 800);
+        // 指摘位置の段落に残る未承諾の変更履歴（WordApi 1.6以上のみ）
+        if (Office.context.requirements.isSetSupported("WordApi", "1.6")) {
+          try {
+            var tcs = para.getRange().getTrackedChanges();
+            tcs.load("items");
+            await ctx.sync();
+            for (var t = 0; t < Math.min(tcs.items.length, 10); t++) {
+              var tc = tcs.items[t];
+              tc.load("type,text,author");
+            }
+            await ctx.sync();
+            for (var t2 = 0; t2 < Math.min(tcs.items.length, 10); t2++) {
+              trackedChanges.push({ type: String(tcs.items[t2].type),
+                author: tcs.items[t2].author || "",
+                text: (tcs.items[t2].text || "").slice(0, 150) });
+            }
+          } catch (e) { /* 変更履歴の取得失敗は無視 */ }
+        }
+      }
+      // ③ 対応するAIコメントの状態（issueIdを本文に埋めていないため、順序対応の近似）
+      var cmState = "deleted", replies = [];
+      var cmMatch = aiComments[i];
+      if (cmMatch) {
+        cmState = cmMatch.resolved ? "resolved" : "open";
+        for (var rp2 = 0; rp2 < cmMatch.replies.items.length; rp2++) {
+          var rr = cmMatch.replies.items[rp2];
+          replies.push(((rr.authorName || "?") + ": " + (rr.content || "")).slice(0, 220));
+        }
+      }
+      var dis = (state.dismissals && state.dismissals[it.id]) ||
+                (pending.dismissals && pending.dismissals[it.id]) || null;
+      var conv = (state.conversions && state.conversions[it.id]) ||
+                 (pending.conversions && pending.conversions[it.id]) || null;
+      if (conv) cmState = "converted";
+      results.push({ issueId: it.id, foundBy: foundBy, finalText: finalText,
+        commentState: cmState, replies: replies,
+        trackedChanges: trackedChanges,
+        dismissed: !!dis, dismissReason: dis ? (dis.reason || "") : "",
+        converted: !!conv, convertedText: conv ? (conv.text || "") : "" });
+    }
+  });
+  return results;
+}
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+</script>
+</body>
+</html>
